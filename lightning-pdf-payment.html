@@ -1,0 +1,1084 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lightning PDF Print</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: #0f0f1a;
+      color: #e0e0e0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .card {
+      background: #1a1a2e;
+      border: 1px solid #2a2a4a;
+      border-radius: 16px;
+      padding: 40px;
+      max-width: 520px;
+      width: 100%;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+    }
+
+    h1 {
+      font-size: 1.5rem;
+      text-align: center;
+      margin-bottom: 8px;
+      color: #f7931a;
+    }
+
+    .subtitle {
+      text-align: center;
+      font-size: 0.85rem;
+      color: #888;
+      margin-bottom: 28px;
+    }
+
+    .state { display: none; }
+    .state.active { display: block; }
+
+    /* Upload zone */
+    .drop-zone {
+      border: 2px dashed #3a3a5a;
+      border-radius: 12px;
+      padding: 48px 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+    }
+
+    .drop-zone:hover, .drop-zone.dragover {
+      border-color: #f7931a;
+      background: rgba(247, 147, 26, 0.05);
+    }
+
+    .drop-zone-icon { font-size: 2.5rem; margin-bottom: 12px; }
+
+    .drop-zone p {
+      color: #aaa;
+      font-size: 0.9rem;
+      margin-bottom: 12px;
+    }
+
+    .drop-zone input[type="file"] { display: none; }
+
+    .btn-browse {
+      display: inline-block;
+      padding: 8px 20px;
+      background: #2a2a4a;
+      border: 1px solid #3a3a5a;
+      border-radius: 8px;
+      color: #ddd;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .btn-browse:hover { background: #3a3a5a; }
+
+    /* Pricing */
+    .file-info {
+      background: #12122a;
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 20px;
+    }
+
+    .file-info h3 {
+      font-size: 0.95rem;
+      color: #f7931a;
+      margin-bottom: 8px;
+      word-break: break-all;
+    }
+
+    .file-info-details {
+      display: flex;
+      gap: 16px;
+      font-size: 0.8rem;
+      color: #999;
+    }
+
+    .price-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 20px;
+      font-size: 0.9rem;
+    }
+
+    .price-table td {
+      padding: 8px 0;
+      border-bottom: 1px solid #2a2a4a;
+    }
+
+    .price-table td:last-child {
+      text-align: right;
+      font-family: "SF Mono", "Fira Code", monospace;
+    }
+
+    .price-table tr.total td {
+      border-bottom: none;
+      border-top: 2px solid #f7931a;
+      font-weight: 700;
+      font-size: 1.05rem;
+      color: #f7931a;
+      padding-top: 12px;
+    }
+
+    .btn {
+      display: block;
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 10px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+
+    .btn:hover { opacity: 0.85; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .btn-primary {
+      background: #f7931a;
+      color: #000;
+    }
+
+    .btn-secondary {
+      background: #2a2a4a;
+      color: #ddd;
+      margin-top: 10px;
+    }
+
+    .btn-webln {
+      background: linear-gradient(135deg, #7b1af7, #f7931a);
+      color: #fff;
+    }
+
+    .btn-nwc {
+      background: #6e3ff3;
+      color: #fff;
+    }
+
+    /* Payment method tabs */
+    .pay-methods {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .pay-tab {
+      flex: 1;
+      min-width: 80px;
+      padding: 10px 8px;
+      border: 1px solid #3a3a5a;
+      border-radius: 8px;
+      background: #12122a;
+      color: #888;
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .pay-tab:hover { border-color: #f7931a; color: #ddd; }
+    .pay-tab.active { border-color: #f7931a; background: rgba(247, 147, 26, 0.1); color: #f7931a; }
+    .pay-tab.disabled { opacity: 0.35; cursor: not-allowed; pointer-events: none; }
+
+    .pay-panel { display: none; }
+    .pay-panel.active { display: block; }
+
+    /* NWC input */
+    .nwc-input-group {
+      margin-bottom: 12px;
+    }
+
+    .nwc-input-group label {
+      display: block;
+      font-size: 0.8rem;
+      color: #888;
+      margin-bottom: 6px;
+    }
+
+    .nwc-input-group input {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #3a3a5a;
+      border-radius: 8px;
+      background: #12122a;
+      color: #e0e0e0;
+      font-size: 0.8rem;
+      font-family: "SF Mono", "Fira Code", monospace;
+    }
+
+    .nwc-input-group input:focus {
+      outline: none;
+      border-color: #6e3ff3;
+    }
+
+    .nwc-saved {
+      font-size: 0.75rem;
+      color: #4caf50;
+      margin-bottom: 8px;
+    }
+
+    /* Lightning Address input */
+    .ln-addr-group {
+      margin-bottom: 12px;
+    }
+
+    .ln-addr-group label {
+      display: block;
+      font-size: 0.8rem;
+      color: #888;
+      margin-bottom: 6px;
+    }
+
+    .ln-addr-group input {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #3a3a5a;
+      border-radius: 8px;
+      background: #12122a;
+      color: #e0e0e0;
+      font-size: 0.85rem;
+    }
+
+    .ln-addr-group input:focus {
+      outline: none;
+      border-color: #f7931a;
+    }
+
+    /* Invoice */
+    .qr-container {
+      display: flex;
+      justify-content: center;
+      margin: 20px 0;
+    }
+
+    .qr-container canvas { border-radius: 8px; }
+
+    .invoice-string {
+      background: #12122a;
+      border-radius: 8px;
+      padding: 12px;
+      font-family: "SF Mono", "Fira Code", monospace;
+      font-size: 0.7rem;
+      color: #888;
+      word-break: break-all;
+      text-align: center;
+      margin-bottom: 12px;
+      cursor: pointer;
+      position: relative;
+    }
+
+    .invoice-string:hover { color: #bbb; }
+
+    .copy-toast {
+      position: absolute;
+      top: -28px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #f7931a;
+      color: #000;
+      padding: 4px 12px;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+
+    .copy-toast.show { opacity: 1; }
+
+    .waiting {
+      text-align: center;
+      color: #888;
+      font-size: 0.85rem;
+      margin: 16px 0;
+    }
+
+    .spinner {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      border: 2px solid #3a3a5a;
+      border-top-color: #f7931a;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      vertical-align: middle;
+      margin-right: 8px;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* WebLN one-click section */
+    .webln-section {
+      text-align: center;
+      padding: 20px 0;
+    }
+
+    .webln-section p {
+      font-size: 0.85rem;
+      color: #aaa;
+      margin-bottom: 16px;
+    }
+
+    /* Success */
+    .success-icon {
+      text-align: center;
+      font-size: 3rem;
+      margin-bottom: 12px;
+    }
+
+    .success-text {
+      text-align: center;
+      font-size: 1.1rem;
+      font-weight: 600;
+      color: #4caf50;
+      margin-bottom: 8px;
+    }
+
+    .webhook-status {
+      text-align: center;
+      font-size: 0.8rem;
+      color: #888;
+      margin-bottom: 20px;
+    }
+
+    /* Error banner */
+    .error-banner {
+      background: rgba(244, 67, 54, 0.15);
+      border: 1px solid #f44336;
+      border-radius: 8px;
+      padding: 12px 16px;
+      margin-bottom: 16px;
+      color: #f44336;
+      font-size: 0.85rem;
+      display: none;
+    }
+
+    .error-banner.show { display: block; }
+
+    /* Method badge */
+    .method-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 0.7rem;
+      font-weight: 600;
+      margin-left: 8px;
+      vertical-align: middle;
+    }
+
+    .method-badge.webln { background: rgba(123, 26, 247, 0.2); color: #a77bfa; }
+    .method-badge.nwc { background: rgba(110, 63, 243, 0.2); color: #9d7bf7; }
+    .method-badge.lnaddr { background: rgba(247, 147, 26, 0.2); color: #f7931a; }
+    .method-badge.lnbits { background: rgba(76, 175, 80, 0.2); color: #4caf50; }
+
+    /* Bitcoin Connect modal placeholder */
+    .bc-container {
+      text-align: center;
+      margin: 16px 0;
+    }
+
+    .info-text {
+      font-size: 0.75rem;
+      color: #666;
+      text-align: center;
+      margin-top: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Lightning PDF Print</h1>
+    <p class="subtitle">Upload a PDF, pay with Lightning, get it printed</p>
+
+    <div class="error-banner" id="errorBanner"></div>
+
+    <!-- State 1: Upload -->
+    <div class="state active" id="stateUpload">
+      <div class="drop-zone" id="dropZone">
+        <div class="drop-zone-icon">&#128196;</div>
+        <p>Drag &amp; drop your PDF here</p>
+        <label class="btn-browse">
+          Browse Files
+          <input type="file" id="fileInput" accept=".pdf,application/pdf">
+        </label>
+      </div>
+    </div>
+
+    <!-- State 2: Pricing & Payment Method -->
+    <div class="state" id="statePricing">
+      <div class="file-info">
+        <h3 id="pFileName"></h3>
+        <div class="file-info-details">
+          <span id="pPageCount"></span>
+          <span id="pFileSize"></span>
+        </div>
+      </div>
+      <table class="price-table">
+        <tr><td>Base fee</td><td id="pBase"></td></tr>
+        <tr><td id="pPagesLabel">Pages</td><td id="pPages"></td></tr>
+        <tr><td id="pSizeLabel">File size</td><td id="pSize"></td></tr>
+        <tr class="total"><td>Total</td><td id="pTotal"></td></tr>
+      </table>
+
+      <!-- Payment method tabs -->
+      <div class="pay-methods">
+        <div class="pay-tab active" data-method="webln" id="tabWebln">WebLN</div>
+        <div class="pay-tab" data-method="nwc" id="tabNwc">NWC</div>
+        <div class="pay-tab" data-method="lnaddr" id="tabLnaddr">LN Address</div>
+        <div class="pay-tab" data-method="lnbits" id="tabLnbits">LNbits</div>
+      </div>
+
+      <!-- WebLN panel -->
+      <div class="pay-panel active" id="panelWebln">
+        <div class="webln-section">
+          <p id="weblnStatus">Detecting Alby / WebLN extension...</p>
+          <button class="btn btn-webln" id="btnPayWebln" disabled>Pay with Alby / WebLN</button>
+          <p class="info-text">One-click payment via your browser Lightning wallet</p>
+        </div>
+      </div>
+
+      <!-- NWC panel -->
+      <div class="pay-panel" id="panelNwc">
+        <div class="nwc-input-group">
+          <label>Nostr Wallet Connect URL</label>
+          <input type="text" id="nwcUrl" placeholder="nostr+walletconnect://..." />
+        </div>
+        <div class="nwc-saved" id="nwcSaved" style="display:none">Connection saved locally</div>
+        <button class="btn btn-nwc" id="btnPayNwc">Create Invoice via NWC</button>
+        <p class="info-text">Connect your Alby Hub, Mutiny, or any NWC-compatible wallet</p>
+      </div>
+
+      <!-- Lightning Address panel -->
+      <div class="pay-panel" id="panelLnaddr">
+        <div class="ln-addr-group">
+          <label>Recipient Lightning Address</label>
+          <input type="text" id="lnAddrInput" placeholder="you@getalby.com" />
+        </div>
+        <button class="btn btn-primary" id="btnPayLnaddr">Generate Invoice</button>
+        <p class="info-text">Generate an invoice via LNURL-pay (no backend needed)</p>
+      </div>
+
+      <!-- LNbits panel -->
+      <div class="pay-panel" id="panelLnbits">
+        <button class="btn btn-primary" id="btnPayLnbits">Generate Invoice via LNbits</button>
+        <p class="info-text">Uses configured LNbits instance for invoice creation</p>
+      </div>
+
+      <button class="btn btn-secondary" id="btnBackUpload">Back</button>
+    </div>
+
+    <!-- State 3: Invoice / QR -->
+    <div class="state" id="stateInvoice">
+      <div class="qr-container" id="qrContainer"></div>
+      <div class="invoice-string" id="invoiceString" title="Click to copy">
+        <span class="copy-toast" id="copyToast">Copied!</span>
+        <span id="invoiceText"></span>
+      </div>
+      <div class="waiting">
+        <span class="spinner"></span>
+        <span id="waitingText">Waiting for payment...</span>
+      </div>
+      <div class="bc-container" id="bcContainer"></div>
+      <button class="btn btn-secondary" id="btnCancel">Cancel</button>
+    </div>
+
+    <!-- State 4: Success -->
+    <div class="state" id="stateSuccess">
+      <div class="success-icon">&#9889;</div>
+      <div class="success-text">Payment Received! <span class="method-badge" id="successBadge"></span></div>
+      <div class="webhook-status" id="webhookStatus"></div>
+      <button class="btn btn-primary" id="btnStartOver">Start Over</button>
+    </div>
+  </div>
+
+  <!-- Alby SDK + Lightning Tools via ESM -->
+  <script type="module">
+    // ─── CDN Imports ─────────────────────────────────────────────────
+    import { LightningAddress } from "https://esm.sh/@getalby/lightning-tools@6.1.0";
+
+    // ─── Configuration ───────────────────────────────────────────────
+    const CONFIG = {
+      // LNbits (fallback method)
+      lnbitsUrl: "https://legend.lnbits.com",
+      lnbitsApiKey: "YOUR_INVOICE_READ_KEY",
+
+      // Lightning Address (recipient — used with LN Address method)
+      lightningAddress: "",
+
+      // Pricing in satoshis
+      basePriceSats: 100,
+      pricePerPageSats: 10,
+      pricePerMbSats: 50,
+
+      // Webhook
+      webhookUrl: "",
+
+      // Polling
+      pollIntervalMs: 2000,
+      pollTimeoutMs: 600000,
+    };
+
+    // ─── PDF.js setup ────────────────────────────────────────────────
+    pdfjsLib.GlobalWorkerOptions.workerSrc =
+      "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+    // ─── App state ───────────────────────────────────────────────────
+    let pdfData = null;
+    let totalSats = 0;
+    let pollTimer = null;
+    let currentMethod = "webln";
+    let nwcProvider = null;
+    let currentInvoiceObj = null; // For LN Address verify
+
+    // ─── DOM helpers ─────────────────────────────────────────────────
+    const $ = (id) => document.getElementById(id);
+    const states = {
+      upload: $("stateUpload"),
+      pricing: $("statePricing"),
+      invoice: $("stateInvoice"),
+      success: $("stateSuccess"),
+    };
+
+    function showState(name) {
+      Object.values(states).forEach((s) => s.classList.remove("active"));
+      states[name].classList.add("active");
+      hideError();
+    }
+
+    function showError(msg) {
+      const banner = $("errorBanner");
+      banner.textContent = msg;
+      banner.classList.add("show");
+    }
+
+    function hideError() {
+      $("errorBanner").classList.remove("show");
+    }
+
+    // ─── Payment method tabs ─────────────────────────────────────────
+    const tabs = document.querySelectorAll(".pay-tab");
+    const panels = document.querySelectorAll(".pay-panel");
+
+    tabs.forEach((tab) => {
+      tab.addEventListener("click", () => {
+        if (tab.classList.contains("disabled")) return;
+        tabs.forEach((t) => t.classList.remove("active"));
+        panels.forEach((p) => p.classList.remove("active"));
+        tab.classList.add("active");
+        const method = tab.dataset.method;
+        $("panel" + method.charAt(0).toUpperCase() + method.slice(1)).classList.add("active");
+        currentMethod = method;
+      });
+    });
+
+    // ─── WebLN detection ─────────────────────────────────────────────
+    let weblnAvailable = false;
+
+    async function detectWebLN() {
+      // Give extensions time to inject
+      await new Promise((r) => setTimeout(r, 500));
+      if (window.webln) {
+        try {
+          await window.webln.enable();
+          weblnAvailable = true;
+          $("weblnStatus").textContent = "Alby / WebLN wallet detected!";
+          $("weblnStatus").style.color = "#4caf50";
+          $("btnPayWebln").disabled = false;
+        } catch (err) {
+          $("weblnStatus").textContent = "WebLN found but user denied access.";
+          $("weblnStatus").style.color = "#f7931a";
+        }
+      } else {
+        $("weblnStatus").textContent = "No WebLN extension detected. Install Alby or use another method.";
+        $("weblnStatus").style.color = "#888";
+        $("tabWebln").classList.add("disabled");
+        // Auto-select next available tab
+        $("tabNwc").click();
+      }
+    }
+
+    detectWebLN();
+
+    // Restore saved NWC URL
+    const savedNwc = localStorage.getItem("nwc_url");
+    if (savedNwc) {
+      $("nwcUrl").value = savedNwc;
+      $("nwcSaved").style.display = "block";
+    }
+
+    // Restore saved Lightning Address
+    const savedLnAddr = localStorage.getItem("ln_address");
+    if (savedLnAddr) {
+      $("lnAddrInput").value = savedLnAddr;
+    }
+
+    // ─── Upload handling ─────────────────────────────────────────────
+    const dropZone = $("dropZone");
+    const fileInput = $("fileInput");
+
+    dropZone.addEventListener("click", () => fileInput.click());
+
+    dropZone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropZone.classList.add("dragover");
+    });
+
+    dropZone.addEventListener("dragleave", () => {
+      dropZone.classList.remove("dragover");
+    });
+
+    dropZone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropZone.classList.remove("dragover");
+      const file = e.dataTransfer.files[0];
+      if (file) handleFile(file);
+    });
+
+    fileInput.addEventListener("change", () => {
+      if (fileInput.files[0]) handleFile(fileInput.files[0]);
+    });
+
+    async function handleFile(file) {
+      if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
+        showError("Please select a PDF file.");
+        return;
+      }
+
+      try {
+        const arrayBuffer = await file.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+
+        pdfData = {
+          filename: file.name,
+          pageCount: pdf.numPages,
+          fileSizeBytes: file.size,
+        };
+
+        showPricing();
+      } catch (err) {
+        console.error("PDF parse error:", err);
+        showError("Could not parse PDF. The file may be corrupted.");
+      }
+    }
+
+    // ─── Pricing ─────────────────────────────────────────────────────
+    function formatSize(bytes) {
+      if (bytes < 1024) return bytes + " B";
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+      return (bytes / (1024 * 1024)).toFixed(2) + " MB";
+    }
+
+    function calculatePrice(pageCount, fileSizeBytes) {
+      const sizeMb = fileSizeBytes / (1024 * 1024);
+      return CONFIG.basePriceSats
+        + (pageCount * CONFIG.pricePerPageSats)
+        + Math.ceil(sizeMb * CONFIG.pricePerMbSats);
+    }
+
+    function showPricing() {
+      const { filename, pageCount, fileSizeBytes } = pdfData;
+      const sizeMb = fileSizeBytes / (1024 * 1024);
+
+      const pageCost = pageCount * CONFIG.pricePerPageSats;
+      const sizeCost = Math.ceil(sizeMb * CONFIG.pricePerMbSats);
+      totalSats = calculatePrice(pageCount, fileSizeBytes);
+
+      $("pFileName").textContent = filename;
+      $("pPageCount").textContent = pageCount + " page" + (pageCount !== 1 ? "s" : "");
+      $("pFileSize").textContent = formatSize(fileSizeBytes);
+
+      $("pBase").textContent = CONFIG.basePriceSats + " sats";
+      $("pPagesLabel").textContent = pageCount + " page" + (pageCount !== 1 ? "s" : "") + " \u00d7 " + CONFIG.pricePerPageSats + " sats";
+      $("pPages").textContent = pageCost + " sats";
+      $("pSizeLabel").textContent = sizeMb.toFixed(2) + " MB \u00d7 " + CONFIG.pricePerMbSats + " sats";
+      $("pSize").textContent = sizeCost + " sats";
+      $("pTotal").textContent = totalSats + " sats";
+
+      showState("pricing");
+    }
+
+    $("btnBackUpload").addEventListener("click", () => {
+      fileInput.value = "";
+      pdfData = null;
+      showState("upload");
+    });
+
+    // ─── Method 1: WebLN (Alby extension) ────────────────────────────
+    $("btnPayWebln").addEventListener("click", async () => {
+      if (!weblnAvailable) return;
+
+      try {
+        $("btnPayWebln").disabled = true;
+        $("btnPayWebln").textContent = "Creating invoice...";
+
+        // Use WebLN makeInvoice to create the invoice on the receiver side,
+        // then have the sender pay it. For a merchant flow, we create via
+        // another method and use sendPayment. But since this is front-end
+        // only, we create via LNbits/LN Address and prompt WebLN to pay.
+        const bolt11 = await createInvoiceForPayment();
+        if (!bolt11) return;
+
+        $("btnPayWebln").textContent = "Requesting payment...";
+
+        const result = await window.webln.sendPayment(bolt11);
+        if (result && result.preimage) {
+          onPaymentConfirmed(result.preimage, "webln");
+        }
+      } catch (err) {
+        console.error("WebLN payment error:", err);
+        if (err.message && err.message.includes("User rejected")) {
+          showError("Payment cancelled by user.");
+        } else {
+          showError("WebLN payment failed: " + (err.message || "Unknown error"));
+        }
+      } finally {
+        $("btnPayWebln").disabled = false;
+        $("btnPayWebln").textContent = "Pay with Alby / WebLN";
+      }
+    });
+
+    // Helper: create an invoice using the best available backend method
+    async function createInvoiceForPayment() {
+      const memo = "PDF print: " + pdfData.filename + " (" + pdfData.pageCount + " pages)";
+
+      // Try Lightning Address first if configured
+      const lnAddr = CONFIG.lightningAddress || $("lnAddrInput").value.trim();
+      if (lnAddr) {
+        try {
+          return await createInvoiceViaLnAddress(lnAddr, totalSats, memo);
+        } catch (err) {
+          console.warn("LN Address failed, falling back to LNbits:", err);
+        }
+      }
+
+      // Fall back to LNbits
+      return await createInvoiceViaLnbits(totalSats, memo);
+    }
+
+    // ─── Method 2: Nostr Wallet Connect ──────────────────────────────
+    $("btnPayNwc").addEventListener("click", async () => {
+      const nwcUrl = $("nwcUrl").value.trim();
+      if (!nwcUrl) {
+        showError("Please enter a Nostr Wallet Connect URL.");
+        return;
+      }
+
+      if (!nwcUrl.startsWith("nostr+walletconnect://")) {
+        showError("Invalid NWC URL. It should start with nostr+walletconnect://");
+        return;
+      }
+
+      // Save for next time
+      localStorage.setItem("nwc_url", nwcUrl);
+      $("nwcSaved").style.display = "block";
+
+      try {
+        $("btnPayNwc").disabled = true;
+        $("btnPayNwc").textContent = "Connecting...";
+
+        // Create invoice via available backend
+        const bolt11 = await createInvoiceForPayment();
+        if (!bolt11) return;
+
+        $("btnPayNwc").textContent = "Sending payment via NWC...";
+
+        // Use NWC to pay the invoice
+        const { NWCClient } = await import("https://esm.sh/@getalby/sdk@7.0.0/nwc");
+        const client = new NWCClient({ nostrWalletConnectUrl: nwcUrl });
+
+        const response = await client.payInvoice({ invoice: bolt11 });
+        client.close();
+
+        if (response && response.preimage) {
+          onPaymentConfirmed(response.preimage, "nwc");
+        } else {
+          showError("Payment sent but no preimage received. Check your wallet.");
+        }
+      } catch (err) {
+        console.error("NWC payment error:", err);
+        showError("NWC payment failed: " + (err.message || "Unknown error"));
+      } finally {
+        $("btnPayNwc").disabled = false;
+        $("btnPayNwc").textContent = "Create Invoice via NWC";
+      }
+    });
+
+    // ─── Method 3: Lightning Address (LNURL-pay) ────────────────────
+    $("btnPayLnaddr").addEventListener("click", async () => {
+      const addr = $("lnAddrInput").value.trim();
+      if (!addr || !addr.includes("@")) {
+        showError("Please enter a valid Lightning Address (e.g. you@getalby.com).");
+        return;
+      }
+
+      localStorage.setItem("ln_address", addr);
+
+      try {
+        $("btnPayLnaddr").disabled = true;
+        $("btnPayLnaddr").textContent = "Generating invoice...";
+
+        const memo = "PDF print: " + pdfData.filename + " (" + pdfData.pageCount + " pages)";
+        const bolt11 = await createInvoiceViaLnAddress(addr, totalSats, memo);
+        showInvoice(bolt11, "lnaddr");
+      } catch (err) {
+        console.error("Lightning Address error:", err);
+        showError("Failed to generate invoice: " + (err.message || "Unknown error"));
+      } finally {
+        $("btnPayLnaddr").disabled = false;
+        $("btnPayLnaddr").textContent = "Generate Invoice";
+      }
+    });
+
+    async function createInvoiceViaLnAddress(address, amountSats, memo) {
+      const la = new LightningAddress(address);
+      await la.fetch();
+
+      const invoice = await la.requestInvoice({ satoshi: amountSats, comment: memo });
+      currentInvoiceObj = invoice;
+      return invoice.paymentRequest;
+    }
+
+    // ─── Method 4: LNbits ────────────────────────────────────────────
+    $("btnPayLnbits").addEventListener("click", async () => {
+      try {
+        $("btnPayLnbits").disabled = true;
+        $("btnPayLnbits").textContent = "Creating invoice...";
+
+        const memo = "PDF print: " + pdfData.filename + " (" + pdfData.pageCount + " pages)";
+        const bolt11 = await createInvoiceViaLnbits(totalSats, memo);
+        showInvoice(bolt11, "lnbits");
+      } catch (err) {
+        console.error("LNbits error:", err);
+        showError("Failed to create invoice. Check your LNbits URL and API key.");
+      } finally {
+        $("btnPayLnbits").disabled = false;
+        $("btnPayLnbits").textContent = "Generate Invoice via LNbits";
+      }
+    });
+
+    let lastLnbitsPaymentHash = null;
+
+    async function createInvoiceViaLnbits(amountSats, memo) {
+      const res = await fetch(CONFIG.lnbitsUrl + "/api/v1/payments", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Api-Key": CONFIG.lnbitsApiKey,
+        },
+        body: JSON.stringify({ out: false, amount: amountSats, memo: memo }),
+      });
+
+      if (!res.ok) {
+        const errText = await res.text();
+        throw new Error("LNbits error (" + res.status + "): " + errText);
+      }
+
+      const data = await res.json();
+      lastLnbitsPaymentHash = data.payment_hash;
+      return data.payment_request;
+    }
+
+    // ─── Invoice display & polling ───────────────────────────────────
+    function showInvoice(bolt11, method) {
+      $("qrContainer").innerHTML = "";
+      new QRCode($("qrContainer"), {
+        text: bolt11.toUpperCase(),
+        width: 256,
+        height: 256,
+        colorDark: "#000000",
+        colorLight: "#ffffff",
+        correctLevel: QRCode.CorrectLevel.L,
+      });
+
+      const truncated = bolt11.substring(0, 20) + "..." + bolt11.substring(bolt11.length - 20);
+      $("invoiceText").textContent = truncated;
+      $("invoiceString").dataset.full = bolt11;
+
+      $("waitingText").textContent = "Waiting for payment...";
+      showState("invoice");
+
+      // Try WebLN auto-pay prompt if available
+      attemptWeblnAutoPay(bolt11);
+
+      // Start polling based on method
+      if (method === "lnbits" && lastLnbitsPaymentHash) {
+        startLnbitsPoll(lastLnbitsPaymentHash);
+      } else if (method === "lnaddr" && currentInvoiceObj) {
+        startLnAddrPoll();
+      }
+    }
+
+    async function attemptWeblnAutoPay(bolt11) {
+      if (!weblnAvailable) return;
+      try {
+        const result = await window.webln.sendPayment(bolt11);
+        if (result && result.preimage) {
+          stopPolling();
+          onPaymentConfirmed(result.preimage, "webln");
+        }
+      } catch (err) {
+        // User declined or no extension — continue with QR polling
+        console.log("WebLN auto-pay skipped:", err.message);
+      }
+    }
+
+    // LNbits polling
+    function startLnbitsPoll(paymentHash) {
+      stopPolling();
+      const startTime = Date.now();
+
+      pollTimer = setInterval(async () => {
+        if (Date.now() - startTime > CONFIG.pollTimeoutMs) {
+          stopPolling();
+          $("waitingText").textContent = "Invoice expired. Please try again.";
+          return;
+        }
+
+        try {
+          const res = await fetch(CONFIG.lnbitsUrl + "/api/v1/payments/" + paymentHash, {
+            headers: { "X-Api-Key": CONFIG.lnbitsApiKey },
+          });
+
+          if (!res.ok) return;
+
+          const data = await res.json();
+          if (data.paid === true) {
+            stopPolling();
+            onPaymentConfirmed(paymentHash, "lnbits");
+          }
+        } catch (err) {
+          console.warn("LNbits poll error:", err);
+        }
+      }, CONFIG.pollIntervalMs);
+    }
+
+    // Lightning Address payment verification polling
+    function startLnAddrPoll() {
+      stopPolling();
+      const startTime = Date.now();
+
+      pollTimer = setInterval(async () => {
+        if (Date.now() - startTime > CONFIG.pollTimeoutMs) {
+          stopPolling();
+          $("waitingText").textContent = "Invoice expired. Please try again.";
+          return;
+        }
+
+        try {
+          if (currentInvoiceObj && typeof currentInvoiceObj.verifyPayment === "function") {
+            const paid = await currentInvoiceObj.verifyPayment();
+            if (paid) {
+              stopPolling();
+              onPaymentConfirmed(currentInvoiceObj.preimage || "verified", "lnaddr");
+            }
+          } else if (currentInvoiceObj && typeof currentInvoiceObj.isPaid === "function") {
+            const paid = await currentInvoiceObj.isPaid();
+            if (paid) {
+              stopPolling();
+              onPaymentConfirmed("verified", "lnaddr");
+            }
+          }
+        } catch (err) {
+          console.warn("LN Address verify error:", err);
+        }
+      }, CONFIG.pollIntervalMs);
+    }
+
+    function stopPolling() {
+      if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+    }
+
+    // Copy invoice to clipboard
+    $("invoiceString").addEventListener("click", async () => {
+      const full = $("invoiceString").dataset.full;
+      if (!full) return;
+      try {
+        await navigator.clipboard.writeText(full);
+        const toast = $("copyToast");
+        toast.classList.add("show");
+        setTimeout(() => toast.classList.remove("show"), 1500);
+      } catch (err) {
+        console.error("Clipboard error:", err);
+      }
+    });
+
+    $("btnCancel").addEventListener("click", () => {
+      stopPolling();
+      showState("pricing");
+    });
+
+    // ─── Payment confirmed ───────────────────────────────────────────
+    async function onPaymentConfirmed(proofOrHash, method) {
+      showState("success");
+
+      // Show method badge
+      const badge = $("successBadge");
+      badge.className = "method-badge " + method;
+      const labels = { webln: "WebLN", nwc: "NWC", lnaddr: "LN Address", lnbits: "LNbits" };
+      badge.textContent = labels[method] || method;
+
+      // Call webhook
+      if (!CONFIG.webhookUrl) {
+        $("webhookStatus").textContent = "No webhook configured.";
+        return;
+      }
+
+      $("webhookStatus").textContent = "Calling webhook...";
+
+      const payload = {
+        event: "payment_confirmed",
+        method: method,
+        proof: proofOrHash,
+        amount_sats: totalSats,
+        filename: pdfData.filename,
+        page_count: pdfData.pageCount,
+        file_size_bytes: pdfData.fileSizeBytes,
+        paid_at: new Date().toISOString(),
+      };
+
+      try {
+        await fetch(CONFIG.webhookUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+          mode: "no-cors",
+        });
+        $("webhookStatus").textContent = "Webhook notified successfully.";
+      } catch (err) {
+        console.error("Webhook error:", err);
+        $("webhookStatus").textContent = "Webhook call failed. See console for details.";
+      }
+    }
+
+    // ─── Start over ──────────────────────────────────────────────────
+    $("btnStartOver").addEventListener("click", () => {
+      fileInput.value = "";
+      pdfData = null;
+      totalSats = 0;
+      currentInvoiceObj = null;
+      lastLnbitsPaymentHash = null;
+      showState("upload");
+    });
+  </script>
+</body>
+</html>
